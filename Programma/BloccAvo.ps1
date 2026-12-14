@@ -39,6 +39,7 @@ Add-Type -AssemblyName System.Windows.Forms, System.Drawing, Microsoft.VisualBas
 # =====================================================================
 #  PERCORSI E COSTANTI
 # =====================================================================
+$Script:Version     = '1.0.0'
 $Script:ProgDir     = Split-Path -Parent $PSCommandPath
 $Script:Root        = Split-Path -Parent $Script:ProgDir
 $Script:LabsDir     = Join-Path $Script:Root 'Laboratori'
@@ -1663,7 +1664,7 @@ function Show-MainWindow {
     $f = New-Object System.Windows.Forms.Form
     $Script:Edition = ''
     try { $Script:Edition = (Get-CimInstance Win32_OperatingSystem -ErrorAction Stop).Caption -replace '^Microsoft\s+', '' } catch {}
-    $f.Text = 'BloccAvo'
+    $f.Text = "BloccAvo $($Script:Version)"
     $f.ClientSize = New-Object System.Drawing.Size(720, 480)
     $f.StartPosition = 'CenterScreen'
     $f.FormBorderStyle = 'FixedSingle'
@@ -1681,7 +1682,9 @@ function Show-MainWindow {
     $Script:Tips.AutoPopDelay = 30000
 
     # --- Intestazione ---
-    $t = New-Label 12 6 300 40 'BloccAvo' 18 'Bold'; $t.ForeColor = $Script:ColBluScuro
+    $t = New-Label 12 6 130 40 'BloccAvo' 18 'Bold'; $t.ForeColor = $Script:ColBluScuro
+    $ver = New-Label 140 20 120 20 "versione $($Script:Version)" 8.5; $ver.ForeColor = $Script:ColGrigio
+    $f.Controls.Add($ver)
     $pc = New-Label 320 8 384 38 "PC: $env:COMPUTERNAME`r`n$($Script:Edition)" 8.5
     $pc.TextAlign = 'MiddleRight'; $pc.ForeColor = $Script:ColGrigio
 
