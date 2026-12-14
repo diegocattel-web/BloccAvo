@@ -33,8 +33,8 @@ Le spunte decidono cosa bloccare agli studenti:
 
 ## Come si usa
 
-1. Scarica il progetto con **Code → Download ZIP** ed estrailo.
-2. Rinomina la cartella in `BloccAvo` e copiala sulla chiavetta.
+1. Scarica lo ZIP dell'ultima versione da [Releases](https://github.com/diegocattel-web/BloccAvo/releases/latest).
+2. Estrailo sulla chiavetta: contiene la cartella `BloccAvo`, già pronta.
 3. In `Laboratori` copia la cartella `Esempio` e dalle il nome del tuo laboratorio.
 4. Sul PC, da amministratore, fai doppio clic su `AVVIA_BloccAvo.cmd`.
 5. Scegli il laboratorio e le spunte, poi premi **APPLICA**.
