@@ -1,0 +1,7 @@
+# I dati dei laboratori veri non vanno mai pubblicati: solo l'esempio
+/Laboratori/*
+!/Laboratori/Esempio/
+/Laboratori/Esempio/categorie.ini
+/Laboratori/Esempio/Backup/
+/impostazioni.ini
+Winhance*

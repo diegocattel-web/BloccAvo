@@ -1,0 +1,5 @@
+﻿# Programmi consentiti in questo laboratorio.
+# Una cartella (o un file) per riga. %USERPROFILE% = cartella personale di ogni studente.
+# Le righe che iniziano con # vengono ignorate.
+# Esempio per Autodesk Fusion (togli il cancelletto per attivarlo):
+#%USERPROFILE%\AppData\Local\Autodesk\webdeploy

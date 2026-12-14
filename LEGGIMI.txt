@@ -1,0 +1,70 @@
+==============================================================
+ BLOCCAVO - guida rapida
+==============================================================
+
+A COSA SERVE
+  Blocca i PC del laboratorio per gli studenti (impostazioni, desktop, giochi,
+  Microsoft Store...) e lascia sempre liberi gli amministratori.
+
+COME SI AVVIA
+  Doppio clic su AVVIA_BloccAvo.cmd e scrivi la password dell'amministratore.
+  Se hai bloccato anche PowerShell: tasto destro -> "Esegui come amministratore".
+  Non rinominare e non spostare la cartella BloccAvo nella chiavetta:
+  con i blocchi attivi il programma potrebbe non partire piu'.
+
+IL COLORE DICE COME STA IL PC
+  Verde      studenti bloccati
+  Arancione  studenti sbloccati (manutenzione)
+  Rosso      qualcosa non va: leggi cosa c'e' scritto
+  Grigio     PC mai configurato
+
+I TRE PULSANTI (quello blu e' quello che ti serve adesso)
+  APPLICA    Carica le regole dalla chiavetta. Si usa la prima volta su ogni PC
+             e ogni volta che cambi qualcosa sulla chiavetta.
+  SBLOCCA    Toglie tutti i blocchi, per fare manutenzione.
+  RIATTIVA   Rimette i blocchi che c'erano prima di SBLOCCA.
+
+  I cambiamenti valgono quando lo studente esce e rientra. Il programma puo'
+  disconnetterlo da solo: prima fai salvare i lavori aperti.
+
+COSA BLOCCARE
+  Apri "Cosa bloccare agli studenti" e metti o togli le spunte.
+  Valgono per tutto il laboratorio scelto nel menu e si salvano sulla chiavetta.
+  Poi premi APPLICA su ogni PC.
+  Tieni il mouse fermo su una spunta per vedere cosa blocca.
+
+SE UN PROGRAMMA DELLA SCUOLA NON PARTE
+  Il blocco lascia partire solo i programmi installati in Windows e in Programmi.
+  1. Strumenti -> "Programmi consentiti"
+  2. metti la spunta su "Consenti"
+  3. premi APPLICA sui PC
+
+UN LABORATORIO NUOVO
+  Il modo piu' semplice: in Laboratori copia la cartella "Esempio" e cambiale nome.
+  Riapri BloccAvo, scegli il nuovo laboratorio e le spunte, poi premi APPLICA.
+  Oppure, da un PC gia' sistemato: Strumenti -> "Salva le regole di questo PC" -> No.
+
+SE QUALCOSA NON VA
+  Apri "Dettagli delle operazioni", premi "Copia questo testo" e mandalo
+  a chi segue il laboratorio.
+
+--------------------------------------------------------------
+PER I TECNICI
+--------------------------------------------------------------
+Cartelle sulla chiavetta
+  Programma\BloccAvo.ps1               il programma
+  Laboratori\<nome>\GroupPolicyUsers   le regole per i non amministratori
+  Laboratori\<nome>\eccezioni.txt      programmi consentiti
+  Laboratori\<nome>\categorie.ini      le spunte
+  Laboratori\<nome>\Backup             regole precedenti
+
+Dove scrive sul PC (il nome "GestioneLab" e' quello storico del programma)
+  C:\Windows\System32\GroupPolicyUsers (_DISATTIVATO quando e' sbloccato)
+  HKLM\SOFTWARE\Policies\Microsoft\Windows\Safer   blocco programmi
+  HKLM\SOFTWARE\Policies\Microsoft\Windows\Appx    blocco app
+  HKLM\SOFTWARE\GestioneLab                        laboratorio, data, stato
+  C:\ProgramData\GestioneLab\Backup                copie di sicurezza
+  Regole del firewall "GestioneLab - Store bloccato"
+  Registro e permessi del Desktop di ogni studente
+
+Un account studente creato dopo APPLICA: premi di nuovo APPLICA.

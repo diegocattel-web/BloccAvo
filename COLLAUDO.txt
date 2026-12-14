@@ -1,0 +1,26 @@
+==============================================================
+ BLOCCAVO - prova su un PC prima di usarlo su tutti
+==============================================================
+Segna OK o NO. Se c'e' un NO: "Dettagli delle operazioni" ->
+"Copia questo testo" e mandalo a chi segue il laboratorio.
+
+DA AMMINISTRATORE, con lo studente disconnesso
+ [ ] 1. Doppio clic su AVVIA_BloccAvo: si apre la finestra con gli account giusti.
+ [ ] 2. Premi APPLICA: la fascia diventa verde, "STUDENTI BLOCCATI".
+
+DA STUDENTE
+ [ ] 3. Impostazioni, sfondo e Gestione attivita' sono bloccati.
+ [ ] 4. Sul Desktop non si crea e non si cancella niente; le icone si aprono.
+ [ ] 5. Un programma sulla chiavetta non parte; quelli della scuola si'.
+ [ ] 6. Dal Microsoft Store non si scaricano app.
+
+SBLOCCA E RIATTIVA
+ [ ] 7. SBLOCCA: fascia arancione; lo studente rientra ed e' tutto libero.
+ [ ] 8. RIATTIVA: fascia verde; lo studente rientra ed e' tutto bloccato.
+
+SPUNTE
+ [ ] 9. Togli una spunta: la fascia suggerisce APPLICA. Premi APPLICA:
+        quella cosa e' libera, il resto no. Poi rimetti la spunta e APPLICA.
+
+DA AMMINISTRATORE
+ [ ] 10. Tutto libero, anche lo Store. Riavvia il PC: e' tutto come prima.
