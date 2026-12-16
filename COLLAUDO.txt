@@ -13,6 +13,13 @@ DA STUDENTE
  [ ] 4. Sul Desktop non si crea e non si cancella niente; le icone si aprono.
  [ ] 5. Un programma sulla chiavetta non parte; quelli della scuola si'.
  [ ] 6. Dal Microsoft Store non si scaricano app.
+ [ ] 6a. Un programma copiato in C:\Windows\Tasks non parte (se lo studente
+         riesce a copiarlo). Office, Edge, Chrome, Fusion e i programmi
+         della scuola partono.
+ [ ] 6b. In Chrome e in Edge poki.com e crazygames.com non si aprono.
+ [ ] 6c. Accedi a Classroom con l'account della scuola: funziona.
+         Chiudi e riapri il browser: cronologia e accesso sono spariti.
+ [ ] 6d. In Chrome non si puo' installare un'estensione dal Web Store.
 
 SBLOCCA E RIATTIVA
  [ ] 7. SBLOCCA: fascia arancione; lo studente rientra ed e' tutto libero.
@@ -23,4 +30,5 @@ SPUNTE
         quella cosa e' libera, il resto no. Poi rimetti la spunta e APPLICA.
 
 DA AMMINISTRATORE
- [ ] 10. Tutto libero, anche lo Store. Riavvia il PC: e' tutto come prima.
+ [ ] 10. Tutto libero, anche lo Store e i siti. Chrome tiene la cronologia.
+         Riavvia il PC: e' tutto come prima.

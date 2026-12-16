@@ -21,6 +21,8 @@ Le spunte decidono cosa bloccare agli studenti:
 - Gestione attività, Editor del Registro, Prompt dei comandi
 - programmi non autorizzati, per esempio giochi e programmi su chiavetta
 - app dal Microsoft Store, anche su Windows Pro
+- Chrome ed Edge "puliti": alla chiusura si cancellano cronologia, accessi e password
+- siti di giochi (elenco modificabile) ed estensioni dei browser
 - PowerShell (facoltativo)
 
 ![Le spunte](immagini/cosa-bloccare.png)

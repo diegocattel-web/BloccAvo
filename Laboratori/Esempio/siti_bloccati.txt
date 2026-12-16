@@ -1,0 +1,36 @@
+﻿# Siti bloccati agli studenti in Chrome ed Edge (spunta "Siti di giochi ed estensioni").
+# Un sito per riga, senza http:// (esempio: poki.com). Blocca anche i sottodomini.
+# Le righe che iniziano con # vengono ignorate. Le modifiche valgono sui PC dopo APPLICA.
+
+poki.com
+poki.it
+crazygames.com
+crazygames.it
+coolmathgames.com
+roblox.com
+now.gg
+nowgg.me
+friv.com
+y8.com
+miniclip.com
+kizi.com
+agame.com
+kongregate.com
+armorgames.com
+addictinggames.com
+silvergames.com
+gamesgames.com
+itch.io
+gamejolt.com
+krunker.io
+slither.io
+agar.io
+shellshock.io
+smashkarts.io
+bloxd.io
+1v1.lol
+lagged.com
+gamepix.com
+twitch.tv
+openguessr.com
+solitalian.it

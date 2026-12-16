@@ -39,7 +39,7 @@ Add-Type -AssemblyName System.Windows.Forms, System.Drawing, Microsoft.VisualBas
 # =====================================================================
 #  PERCORSI E COSTANTI
 # =====================================================================
-$Script:Version     = '1.0.0'
+$Script:Version     = '1.1.0'
 $Script:ProgDir     = Split-Path -Parent $PSCommandPath
 $Script:Root        = Split-Path -Parent $Script:ProgDir
 $Script:LabsDir     = Join-Path $Script:Root 'Laboratori'
@@ -94,6 +94,9 @@ $Script:PolSys  = 'Software\Microsoft\Windows\CurrentVersion\Policies\System'
 $Script:PolAD   = 'Software\Microsoft\Windows\CurrentVersion\Policies\ActiveDesktop'
 $Script:PolPers = 'Software\Policies\Microsoft\Windows\Personalization'
 $Script:PolWSys = 'Software\Policies\Microsoft\Windows\System'
+$Script:BrowserKeys  = @('Software\Policies\Google\Chrome', 'Software\Policies\Microsoft\Edge')
+$Script:BrowserNames = @('ForceEphemeralProfiles', 'BrowserSignin', 'SyncDisabled', 'PasswordManagerEnabled',
+                         'BrowserAddPersonEnabled', 'BrowserGuestModeEnabled')
 
 $Script:Categories = @(
     [pscustomobject]@{ Id = 'Impostazioni'; Default = $true
@@ -139,6 +142,19 @@ $Script:Categories = @(
         Builtin = @(@('Software\Policies\Microsoft\WindowsStore', 'RemoveWindowsStore', 1),
                     @($Script:PolExp, 'DisallowRun', 1),
                     @("$($Script:PolExp)\DisallowRun", '99', 'WinStore.App.exe')) }
+    [pscustomobject]@{ Id = 'Browser'; Default = $true
+        Label = 'Browser puliti (Chrome ed Edge)'
+        Tip   = "Alla chiusura di Chrome ed Edge si cancellano cronologia, accessi ai siti, password e download.`r`nL'accesso ai siti con Google (Classroom, Drive...) funziona; non si può accedere con l'account`r`ndentro il browser né salvare password."
+        Names = $Script:BrowserNames
+        Builtin = @(foreach ($k in $Script:BrowserKeys) {
+                        @($k, 'ForceEphemeralProfiles', 1), @($k, 'BrowserSignin', 0), @($k, 'SyncDisabled', 1),
+                        @($k, 'PasswordManagerEnabled', 0), @($k, 'BrowserAddPersonEnabled', 0), @($k, 'BrowserGuestModeEnabled', 0)
+                    }) }
+    [pscustomobject]@{ Id = 'Siti'; Default = $true
+        Label = 'Siti di giochi ed estensioni'
+        Tip   = "In Chrome ed Edge blocca i siti dell'elenco del laboratorio (Strumenti -> Siti bloccati)`r`ne l'installazione di estensioni, che potrebbero servire ad aggirare il blocco."
+        Names = @()
+        Builtin = @(foreach ($k in $Script:BrowserKeys) { , @("$k\ExtensionInstallBlocklist", '1', '*') }) }
     [pscustomobject]@{ Id = 'PowerShell'; Default = $false
         Label = 'PowerShell'
         Tip   = "Blocca PowerShell agli studenti. Se la attivi, BloccAvo va avviato con`r`ntasto destro su AVVIA_BloccAvo -> Esegui come amministratore."
@@ -189,6 +205,9 @@ function Get-CategorySummary([hashtable]$Cats) {
 
 function Get-EntryCategory($e) {
     if ($e.Key -ieq "$($Script:PolExp)\DisallowRun" -or $e.Key -ieq "$($Script:PolExp)\RestrictRun") { return 'App' }
+    foreach ($k in $Script:BrowserKeys) {
+        if ($e.Key -ieq "$k\URLBlocklist" -or $e.Key -ieq "$k\ExtensionInstallBlocklist") { return 'Siti' }
+    }
     $n = $e.Name
     if ($n.StartsWith('**del.', 'OrdinalIgnoreCase')) { $n = $n.Substring(6) }
     elseif ($n.StartsWith('**soft.', 'OrdinalIgnoreCase')) { $n = $n.Substring(7) }
@@ -201,9 +220,19 @@ function New-DwordEntry([string]$Key, [string]$Name, [int]$Value) {
 }
 
 # Regole da mettere sul PC = regole del laboratorio delle categorie spuntate + regole di base mancanti
-function Build-PolEntries($LabEntries, [hashtable]$Cats) {
+function Build-PolEntries($LabEntries, [hashtable]$Cats, [string[]]$Sites = @()) {
     $out = New-Object System.Collections.Generic.List[object]
     foreach ($e in $LabEntries) { if ($Cats[(Get-EntryCategory $e)]) { $out.Add($e) } }
+    # siti vietati del laboratorio, uguali per Chrome ed Edge (numerati da 1001 per non toccare altre regole)
+    if ($Cats['Siti']) {
+        foreach ($k in $Script:BrowserKeys) {
+            $i = 1000
+            foreach ($s in $Sites) {
+                $i++
+                $out.Add([pscustomobject]@{ Key = "$k\URLBlocklist"; Name = [string]$i; Type = 1; Data = [Text.Encoding]::Unicode.GetBytes($s + [char]0) })
+            }
+        }
+    }
     foreach ($c in $Script:Categories) {
         if (-not $Cats[$c.Id]) { continue }
         foreach ($b in $c.Builtin) {
@@ -673,6 +702,75 @@ function Add-SaferPath([string]$LevelKey, [string]$Path) {
 
 # BlockApps   = solo Windows, Programmi ed eccezioni
 # BlockPS     = PowerShell bloccato (regola più specifica di C:\Windows, quindi vince)
+# Cartelle dentro Windows e Programmi dove gli studenti possono creare file: chi ci copia un
+# programma potrebbe avviarlo, perché Windows e Programmi sono consentiti. Vanno vietate.
+$Script:WritableSystemFolders = @('Tasks', 'Temp', 'tracing', 'Registration\CRMLog', 'debug\WIA',
+    'PLA\Reports', 'PLA\Rules', 'PLA\Templates', 'System32\Tasks', 'System32\Tasks_Migrated', 'System32\FxsTmp',
+    'System32\com\dmp', 'System32\Microsoft\Crypto\RSA\MachineKeys', 'System32\spool\PRINTERS',
+    'System32\spool\SERVERS', 'System32\spool\drivers\color', 'System32\LogFiles\WMI', 'SysWOW64\Tasks',
+    'SysWOW64\FxsTmp', 'SysWOW64\com\dmp', 'SysWOW64\Microsoft\Crypto\RSA\MachineKeys')
+
+function Find-WritableFolders([string[]]$Roots, [string[]]$ExtraSids, [int]$MaxDepth) {
+    # Everyone, Authenticated Users, Users, Interactive, Guests + gli account studenti
+    $sids = @('S-1-1-0', 'S-1-5-11', 'S-1-5-32-545', 'S-1-5-4', 'S-1-5-32-546') + @($ExtraSids | Where-Object { $_ })
+    $FSR = [Security.AccessControl.FileSystemRights]
+    $write = [int]($FSR::WriteData -bor $FSR::AppendData)   # creare file o sottocartelle
+    $found = New-Object System.Collections.Generic.List[string]
+    $stack = New-Object System.Collections.Generic.Stack[object]
+    foreach ($r in $Roots) { if ($r -and (Test-Path -LiteralPath $r)) { $stack.Push(@(0, $r)) } }
+    while ($stack.Count -gt 0) {
+        $it = $stack.Pop(); $lv = $it[0]; $d = $it[1]
+        $di = New-Object IO.DirectoryInfo $d
+        if ($di.Attributes -band [IO.FileAttributes]::ReparsePoint) { continue }   # collegamenti: non si seguono
+        $hit = $false
+        try {
+            foreach ($a in $di.GetAccessControl('Access').GetAccessRules($true, $true, [Security.Principal.SecurityIdentifier])) {
+                if ($a.AccessControlType -ne 'Allow') { continue }
+                if ($a.PropagationFlags -band [Security.AccessControl.PropagationFlags]::InheritOnly) { continue }
+                if ($sids -notcontains $a.IdentityReference.Value) { continue }
+                if (([int]$a.FileSystemRights -band $write) -ne 0) { $hit = $true; break }
+            }
+        } catch {}
+        if ($hit) { $found.Add($d); continue }   # il divieto vale anche per le sottocartelle
+        if ($lv -ge $MaxDepth) { continue }
+        try { foreach ($s in [IO.Directory]::GetDirectories($d)) { $stack.Push(@(($lv + 1), $s)) } } catch {}
+    }
+    return $found
+}
+
+# Cartelle da vietare: elenco fisso di Windows + ricerca in Windows e Programmi (qualche secondo).
+# Se una cartella è tra i programmi consentiti del laboratorio, non viene vietata.
+function Get-DeniedFolders([string[]]$Exceptions, $Students) {
+    if ($Script:DeniedCache -and $Script:DeniedCache.Time -gt (Get-Date).AddMinutes(-10)) { $list = $Script:DeniedCache.List }
+    else {
+        $sids = @($Students | ForEach-Object { $_.Sid })
+        $list = @($Script:WritableSystemFolders | ForEach-Object { Join-Path $env:SystemRoot $_ } | Where-Object { Test-Path -LiteralPath $_ })
+        $list += @(Find-WritableFolders @($env:SystemRoot) $sids 2)
+        $list += @(Find-WritableFolders @($env:ProgramFiles, ${env:ProgramFiles(x86)}) $sids 3)
+        $list = @($list | ForEach-Object { $_.TrimEnd('\') } | Sort-Object -Unique)
+        $Script:DeniedCache = @{ Time = (Get-Date); List = $list }
+    }
+    $exc = @($Exceptions | Where-Object { $_ -notmatch '%' } | ForEach-Object { Get-ExpandedException $_ $null })
+    return @($list | Where-Object {
+        $d = $_
+        -not @($exc | Where-Object { $d -ieq $_ -or $d.StartsWith($_.TrimEnd('\') + '\', [StringComparison]::OrdinalIgnoreCase) })
+    })
+}
+
+# Come decide Windows: vince la regola più precisa (il percorso più lungo); a parità vince il divieto
+function Test-PathBlocked([string]$Path, [string[]]$Allowed, [string[]]$Denied) {
+    $best = -1; $blocked = $true
+    foreach ($a in $Allowed) {
+        $a = $a.TrimEnd('\')
+        if (($Path -ieq $a -or $Path.StartsWith($a + '\', [StringComparison]::OrdinalIgnoreCase)) -and $a.Length -gt $best) { $best = $a.Length; $blocked = $false }
+    }
+    foreach ($d in $Denied) {
+        $d = $d.TrimEnd('\')
+        if (($Path -ieq $d -or $Path.StartsWith($d + '\', [StringComparison]::OrdinalIgnoreCase)) -and $d.Length -ge $best) { $best = $d.Length; $blocked = $true }
+    }
+    return $blocked
+}
+
 function Set-SoftwareRestriction([string[]]$Exceptions, $Students, $Admins, [bool]$BlockApps, [bool]$BlockPS) {
     Remove-SoftwareRestriction
     if (-not $BlockApps -and -not $BlockPS) { return }
@@ -691,6 +789,15 @@ function Set-SoftwareRestriction([string[]]$Exceptions, $Students, $Admins, [boo
         foreach ($r in (Get-AllowedRoots $Exceptions $Students $Admins)) { Add-SaferPath $allow $r }
         # Consente SOLO il file di avvio di questo programma sulla chiavetta (qualunque lettera prenda)
         foreach ($r in (Get-LauncherRules)) { Add-SaferPath $allow $r }
+        # Vieta le cartelle di Windows e Programmi dove gli studenti possono scrivere
+        $denied = @(Get-DeniedFolders $Exceptions $Students)
+        if ($denied.Count -gt 0) {
+            $deny = Join-Path $Script:SaferKey '0\Paths'
+            New-Item -Path $deny -Force | Out-Null
+            foreach ($r in $denied) { Add-SaferPath $deny $r }
+            Write-Log "   - Cartelle vietate perché gli studenti ci possono scrivere: $($denied.Count)"
+            foreach ($r in $denied) { Write-Log "       $r" }
+        }
     }
     if ($BlockPS) {
         $deny = Join-Path $Script:SaferKey '0\Paths'
@@ -756,6 +863,30 @@ function Read-Exceptions([string]$LabDir) {
     return @(Get-Content -LiteralPath $f -Encoding UTF8 | ForEach-Object { $_.Trim() } | Where-Object { $_ -and -not $_.StartsWith('#') })
 }
 
+# Siti vietati in Chrome ed Edge (file siti_bloccati.txt del laboratorio)
+$Script:DefaultSites = @('poki.com', 'poki.it', 'crazygames.com', 'crazygames.it', 'coolmathgames.com', 'roblox.com',
+    'now.gg', 'nowgg.me', 'friv.com', 'y8.com', 'miniclip.com', 'kizi.com', 'agame.com', 'kongregate.com', 'armorgames.com',
+    'addictinggames.com', 'silvergames.com', 'gamesgames.com', 'itch.io', 'gamejolt.com', 'krunker.io', 'slither.io',
+    'agar.io', 'shellshock.io', 'smashkarts.io', 'bloxd.io', '1v1.lol', 'lagged.com', 'gamepix.com', 'twitch.tv')
+
+function Get-SitesFile([string]$LabDir) {
+    $f = Join-Path $LabDir 'siti_bloccati.txt'
+    if (-not (Test-Path -LiteralPath $f)) {
+        $lines = @('# Siti bloccati agli studenti in Chrome ed Edge (spunta "Siti di giochi ed estensioni").',
+                   '# Un sito per riga, senza http:// (esempio: poki.com). Blocca anche i sottodomini.',
+                   '# Le righe che iniziano con # vengono ignorate. Le modifiche valgono sui PC dopo APPLICA.', '') + $Script:DefaultSites
+        try { Set-Content -LiteralPath $f -Value $lines -Encoding UTF8 -ErrorAction Stop } catch {}
+    }
+    return $f
+}
+
+function Read-Sites([string]$LabDir) {
+    $f = Join-Path $LabDir 'siti_bloccati.txt'
+    $raw = $(if (Test-Path -LiteralPath $f) { Get-Content -LiteralPath $f -Encoding UTF8 } else { $Script:DefaultSites })
+    return @($raw | ForEach-Object { ($_.Trim().ToLower() -replace '^[a-z]+://', '' -replace '^www\.', '').TrimEnd('/') } |
+             Where-Object { $_ -and -not $_.StartsWith('#') } | Select-Object -Unique)
+}
+
 function Add-Exceptions([string]$LabDir, [string[]]$Paths) {
     $f = Join-Path $LabDir 'eccezioni.txt'
     $existing = Read-Exceptions $LabDir
@@ -799,6 +930,7 @@ function Find-BlockedPrograms($Students, $Admins, [string[]]$Exceptions) {
     $roots = @(@($env:SystemRoot, $env:ProgramFiles, ${env:ProgramFiles(x86)}) | Where-Object { $_ })
     $adminProfiles = @($Admins | Where-Object { $_.ProfilePath } | ForEach-Object { $_.ProfilePath })
     $sh = New-Object -ComObject WScript.Shell
+    $denied = @(Get-DeniedFolders $Exceptions $Students)
 
     $check = {
         param([string]$Target, [string]$Label, $Student)
@@ -813,9 +945,7 @@ function Find-BlockedPrograms($Students, $Admins, [string[]]$Exceptions) {
             if ($Student) { $allowed += (Get-ExpandedException $e $Student.ProfilePath) }
             else { foreach ($s in $Students) { if ($s.ProfilePath) { $allowed += (Get-ExpandedException $e $s.ProfilePath) } } }
         }
-        foreach ($a in $allowed) {
-            if ($t -ieq $a -or $t.StartsWith($a.TrimEnd('\') + '\', [StringComparison]::OrdinalIgnoreCase)) { return }
-        }
+        if (-not (Test-PathBlocked $t $allowed $denied)) { return }
         $keyT = $t.ToLower()
         $who = 'tutti'; if ($Student) { $who = $Student.Display }
         if ($found.ContainsKey($keyT)) {
@@ -1064,7 +1194,7 @@ function Copy-RulesToPC([string]$LabDir, [hashtable]$Cats) {
     # Tiene solo le regole delle categorie spuntate e aggiunge quelle di base mancanti
     $pcPol  = Join-Path $Script:GPU "$($Script:NonAdminSid)\User\Registry.pol"
     $labPol = Join-Path $src "$($Script:NonAdminSid)\User\Registry.pol"
-    Write-PolFile $pcPol (Build-PolEntries (Read-PolFile $labPol) $Cats)
+    Write-PolFile $pcPol (Build-PolEntries (Read-PolFile $labPol) $Cats (Read-Sites $LabDir))
     Update-GptIni (Join-Path $Script:GPU "$($Script:NonAdminSid)\gpt.ini")
 }
 
@@ -1128,6 +1258,7 @@ function Invoke-Applica {
     Set-Busy 'Applico le regole...'
 
     Write-Log "===== APPLICA '$lab' ====="
+    $null = Get-SitesFile $labDir   # crea l'elenco dei siti se il laboratorio non l'ha ancora
     $exc = Read-Exceptions $labDir
     if ($cats['App']) {
         Write-Log 'Controllo dei programmi che verrebbero bloccati...'
@@ -1261,6 +1392,19 @@ function Invoke-ControllaProgrammi {
     }
     $null = Show-ExceptionsDialog $found $labDir $lab
     Write-Log "I programmi consentiti valgono su ogni PC dopo aver premuto APPLICA."
+}
+
+function Invoke-SitiBloccati {
+    $lab = [string]$Script:Combo.SelectedItem
+    if (-not $lab) { Show-Msg 'Scegli prima un laboratorio dal menu.' 'OK' 'Warning' | Out-Null; return }
+    $f = Get-SitesFile (Join-Path $Script:LabsDir $lab)
+    Write-Log "Elenco dei siti bloccati di '$lab': $f"
+    # Aspetta la chiusura del Blocco note, poi aggiorna il confronto con la chiavetta
+    $p = Start-Process notepad.exe -ArgumentList "`"$f`"" -PassThru
+    while (-not $p.HasExited) { Wait-UI 300 }
+    Write-Log "Siti bloccati di '$lab': $(@(Read-Sites (Join-Path $Script:LabsDir $lab)).Count). Valgono sui PC dopo APPLICA."
+    Update-CategoryBoxes
+    Update-Status
 }
 
 function Invoke-SalvaMaster {
@@ -1477,7 +1621,7 @@ function Update-Status {
             $labCats = Get-LabCategories $labDir
             $labPol  = Join-Path $labDir "GroupPolicyUsers\$($Script:NonAdminSid)\User\Registry.pol"
             $pcPol   = Join-Path $pcDir "$($Script:NonAdminSid)\User\Registry.pol"
-            if ((Get-EntriesSignature (Build-PolEntries (Read-PolFile $labPol) $labCats)) -ne (Get-EntriesSignature (Read-PolFile $pcPol))) { $diff += 'regole' }
+            if ((Get-EntriesSignature (Build-PolEntries (Read-PolFile $labPol) $labCats (Read-Sites $labDir))) -ne (Get-EntriesSignature (Read-PolFile $pcPol))) { $diff += 'regole' }
             if (-not $state.Categorie -or ((ConvertTo-CatList $state.Categorie) -join '|') -ne ((ConvertTo-CatList $labCats) -join '|')) { $diff += 'cosa bloccare' }
             if (((@($state.Eccezioni) | Sort-Object) -join '|') -ne ((@(Read-Exceptions $labDir) | Sort-Object) -join '|')) { $diff += 'programmi consentiti' }
             $cmp = $(if ($diff.Count -eq 0) { 'UGUALE' } else { 'DIVERSO' })
@@ -1530,6 +1674,7 @@ function Update-CategoryBoxes {
             # suggerimento: descrizione + regole del laboratorio in questa categoria
             $mine = @($labEntries | Where-Object { -not $_.Name.StartsWith('**') -and (Get-EntryCategory $_) -eq $c.Id })
             $tip = $c.Tip
+            if ($c.Id -eq 'Siti') { $tip += "`r`n`r`nSiti nell'elenco di questo laboratorio: $(@(Read-Sites $labDir).Count)" }
             if ($mine.Count -gt 0) { $tip += "`r`n`r`nRegole del laboratorio:`r`n - " + ((@($mine | ForEach-Object { Format-PolEntry $_ })) -join "`r`n - ") }
             elseif ($c.Id -eq 'Altre') { $tip += "`r`n`r`n(in questo laboratorio non ce ne sono)" }
             $Script:Tips.SetToolTip($cb, $tip)
@@ -1718,33 +1863,36 @@ function Show-MainWindow {
     foreach ($c in @($t, $pc, $Script:Banner, $lblLab, $Script:Combo, $lblUsb, $bApplica, $bSblocca, $bRiattiva, $Script:LblAccount, $Script:LnkGpedit)) { $f.Controls.Add($c) }
 
     # --- Cosa bloccare ---
-    $pCat = New-Section 'Categorie' 'Cosa bloccare agli studenti' 194
+    $rows = [math]::Ceiling($Script:Categories.Count / 2)
+    $pCat = New-Section 'Categorie' 'Cosa bloccare agli studenti' (10 + $rows * 27 + 50)
     $Script:CatBoxes = @{}
     $i = 0
     foreach ($c in $Script:Categories) {
         $cb = New-Object System.Windows.Forms.CheckBox
-        $cb.SetBounds((14 + [math]::Floor($i / 5) * 336), (10 + ($i % 5) * 27), 328, 25)
+        $cb.SetBounds((14 + [math]::Floor($i / $rows) * 336), (10 + ($i % $rows) * 27), 328, 25)
         $cb.Text = $c.Label; $cb.UseMnemonic = $false
         $cb.Add_CheckedChanged({ Save-CategoryBoxes })
         $Script:CatBoxes[$c.Id] = $cb
         $pCat.Controls.Add($cb)
         $i++
     }
-    $n = New-Label 12 150 660 38 "Le spunte valgono per tutto il laboratorio e si salvano da sole sulla chiavetta.`r`nPer metterle su un PC premi APPLICA su quel PC." 8.5
+    $n = New-Label 12 (10 + $rows * 27 + 6) 660 38 "Le spunte valgono per tutto il laboratorio e si salvano da sole sulla chiavetta.`r`nPer metterle su un PC premi APPLICA su quel PC." 8.5
     $n.ForeColor = $Script:ColGrigio
     $pCat.Controls.Add($n)
 
     # --- Strumenti ---
-    $pTool = New-Section 'Strumenti' 'Strumenti' 138
+    $pTool = New-Section 'Strumenti' 'Strumenti' 178
     $bCheck  = New-SmallButton 14 12 220 'Programmi consentiti'
-    $bMaster = New-SmallButton 14 52 220 'Salva le regole di questo PC'
-    $bWin    = New-SmallButton 14 92 220 'Apri Winhance'
+    $bSites  = New-SmallButton 14 52 220 'Siti bloccati'
+    $bMaster = New-SmallButton 14 92 220 'Salva le regole di questo PC'
+    $bWin    = New-SmallButton 14 132 220 'Apri Winhance'
     $l1 = New-Label 246 19 430 22 'Vedi quali programmi verrebbero bloccati e scegli quali consentire.' 9
-    $l2 = New-Label 246 59 430 22 'Solo dal PC Master: copia le sue regole sulla chiavetta.' 9
-    $l3 = New-Label 246 99 430 22 'Toglie le app di Windows che non servono.' 9
+    $l4 = New-Label 246 59 430 22 "Modifica l'elenco dei siti vietati in Chrome ed Edge." 9
+    $l2 = New-Label 246 99 430 22 'Solo dal PC Master: copia le sue regole sulla chiavetta.' 9
+    $l3 = New-Label 246 139 430 22 'Toglie le app di Windows che non servono.' 9
     $Script:Winhance = Get-ChildItem -LiteralPath $Script:Root -Filter 'Winhance*.exe' -Recurse -Depth 2 -File -ErrorAction SilentlyContinue | Select-Object -First 1
-    if (-not $Script:Winhance) { $bWin.Visible = $false; $l3.Visible = $false; $Script:Sections['Strumenti'].Altezza = 98; $pTool.Height = 98 }
-    foreach ($c in @($bCheck, $bMaster, $bWin, $l1, $l2, $l3)) { $pTool.Controls.Add($c) }
+    if (-not $Script:Winhance) { $bWin.Visible = $false; $l3.Visible = $false; $Script:Sections['Strumenti'].Altezza = 138; $pTool.Height = 138 }
+    foreach ($c in @($bCheck, $bSites, $bMaster, $bWin, $l1, $l4, $l2, $l3)) { $pTool.Controls.Add($c) }
 
     # --- Dettagli ---
     $pLog = New-Section 'Dettagli' 'Dettagli delle operazioni' 212
@@ -1757,7 +1905,8 @@ function Show-MainWindow {
     $bCopy.Add_Click({ if ($Script:LogBox.Text) { try { [System.Windows.Forms.Clipboard]::SetText($Script:LogBox.Text) } catch {} } })
     $pLog.Controls.Add($Script:LogBox); $pLog.Controls.Add($bCopy)
 
-    $Script:ActionButtons = @($bApplica, $bSblocca, $bRiattiva, $bCheck, $bMaster, $bWin, $pCat, $Script:Combo)
+    $Script:ActionButtons = @($bApplica, $bSblocca, $bRiattiva, $bCheck, $bSites, $bMaster, $bWin, $pCat, $Script:Combo)
+    $bSites.Add_Click({ Invoke-Safely { Invoke-SitiBloccati } })
 
     $bApplica.Add_Click({  Invoke-Safely { Invoke-Applica } })
     $bSblocca.Add_Click({  Invoke-Safely { Invoke-Sblocca } })
